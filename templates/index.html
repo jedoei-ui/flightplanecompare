@@ -1,0 +1,499 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'">
+  <title>Flight Price Comparer</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #0f1117; color: #e8eaf6; min-height: 100vh; }
+
+    header { background: linear-gradient(135deg, #1a237e, #283593); padding: 24px 32px; display: flex; align-items: center; gap: 14px; }
+    header h1 { font-size: 1.5rem; font-weight: 700; letter-spacing: -0.5px; }
+    .plane-icon { font-size: 1.8rem; }
+
+    .container { max-width: 1100px; margin: 0 auto; padding: 32px 20px; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 28px; }
+    .tab { padding: 10px 24px; border-radius: 24px; border: 1px solid #3949ab; background: transparent; color: #9fa8da; cursor: pointer; font-size: 0.9rem; font-weight: 500; transition: all 0.2s; }
+    .tab.active { background: #3949ab; color: #fff; }
+    .tab:focus-visible { outline: 2px solid #7986cb; outline-offset: 2px; }
+
+    .card { background: #1a1d2e; border: 1px solid #2a2d3e; border-radius: 16px; padding: 28px; margin-bottom: 24px; }
+    .card h2 { font-size: 0.85rem; font-weight: 700; color: #9fa8da; margin-bottom: 20px; text-transform: uppercase; letter-spacing: 1.2px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; }
+    label { display: block; font-size: 0.75rem; color: #7986cb; font-weight: 700; letter-spacing: 0.5px; text-transform: uppercase; margin-bottom: 6px; }
+    input, select {
+      width: 100%; padding: 11px 13px; background: #0f1117;
+      border: 1px solid #2a2d3e; border-radius: 10px; color: #e8eaf6;
+      font-size: 0.95rem; outline: none; transition: border-color 0.2s;
+    }
+    input:focus, select:focus { border-color: #5c6bc0; }
+    input::placeholder { color: #3d4270; }
+    input[type="text"] { text-transform: uppercase; }
+
+    .btn {
+      padding: 12px 32px; background: linear-gradient(135deg, #3949ab, #5c6bc0);
+      color: #fff; border: none; border-radius: 10px; font-size: 0.95rem;
+      font-weight: 600; cursor: pointer; transition: opacity 0.2s; margin-top: 22px;
+    }
+    .btn:hover { opacity: 0.85; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn:focus-visible { outline: 2px solid #7986cb; outline-offset: 2px; }
+
+    .notice {
+      background: #1a1d2e; border: 1px solid #3949ab; border-radius: 12px;
+      padding: 14px 18px; margin-bottom: 24px; font-size: 0.85rem; line-height: 1.6; color: #9fa8da;
+    }
+    .notice strong { color: #c5cae9; }
+    .notice code { background: #0f1117; padding: 2px 6px; border-radius: 4px; font-size: 0.8rem; color: #80cbc4; }
+    .notice a { color: #80cbc4; }
+
+    .spinner { text-align: center; padding: 48px; color: #5c6bc0; font-size: 0.95rem; letter-spacing: 0.5px; }
+
+    /* Result grid for destinations */
+    .result-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+    .dest-card {
+      background: #1e2235; border: 1px solid #2a2d3e; border-radius: 14px;
+      padding: 20px; transition: border-color 0.2s;
+    }
+    .dest-card:hover { border-color: #5c6bc0; }
+    .dest-code { font-size: 1.6rem; font-weight: 800; color: #fff; letter-spacing: 1px; }
+    .dest-price { font-size: 2rem; font-weight: 800; color: #69f0ae; margin: 4px 0 2px; }
+    .dest-dates { font-size: 0.8rem; color: #7986cb; margin-bottom: 14px; }
+    .badge-cheapest {
+      display: inline-block; background: #1b5e20; color: #69f0ae;
+      font-size: 0.7rem; font-weight: 700; padding: 3px 10px;
+      border-radius: 20px; letter-spacing: 0.5px; margin-bottom: 8px;
+    }
+
+    /* Booking link buttons */
+    .booking-links { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; }
+    .booking-link {
+      padding: 7px 13px; border-radius: 8px; font-size: 0.75rem; font-weight: 600;
+      text-decoration: none; transition: opacity 0.2s; white-space: nowrap;
+    }
+    .booking-link:hover { opacity: 0.8; }
+    .booking-link:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+    .bl-google     { background: #1a73e8; color: #fff; }
+    .bl-skyscanner { background: #00b9f1; color: #fff; }
+    .bl-kayak      { background: #ff690f; color: #fff; }
+    .bl-momondo    { background: #6d1fd5; color: #fff; }
+    .bl-expedia    { background: #00355f; color: #fff; }
+    .bl-cheapflights { background: #d4070c; color: #fff; }
+    .bl-explore    { background: #2e7d32; color: #fff; }
+
+    /* Flight results */
+    .flight-card {
+      background: #1e2235; border: 1px solid #2a2d3e; border-radius: 14px;
+      padding: 20px; margin-bottom: 14px;
+    }
+    .price-row { display: flex; align-items: baseline; gap: 10px; margin-bottom: 14px; }
+    .price-big { font-size: 2rem; font-weight: 800; color: #69f0ae; }
+    .price-label { color: #7986cb; font-size: 0.85rem; }
+
+    .itin-label {
+      font-size: 0.7rem; color: #7986cb; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 1px; margin: 12px 0 6px;
+    }
+    .segment { border-left: 2px solid #3949ab; padding-left: 14px; margin: 8px 0; }
+    .segment .route { font-weight: 700; font-size: 1.05rem; }
+    .segment .detail { font-size: 0.8rem; color: #9fa8da; margin-top: 3px; }
+
+    .stops-badge { display: inline-block; font-size: 0.72rem; padding: 2px 8px; border-radius: 10px; margin-left: 8px; }
+    .stops-0 { background: #1b5e20; color: #69f0ae; }
+    .stops-1 { background: #e65100; color: #ffe0b2; }
+    .stops-n { background: #b71c1c; color: #ffcdd2; }
+
+    .error-box {
+      background: #1a0a0a; border: 1px solid #c62828; border-radius: 12px;
+      padding: 14px 18px; color: #ef9a9a; font-size: 0.88rem; line-height: 1.5;
+    }
+    .info-box {
+      background: #1a1d2e; border: 1px solid #3949ab; border-radius: 12px;
+      padding: 14px 18px; color: #9fa8da; font-size: 0.88rem; margin-bottom: 16px; line-height: 1.5;
+    }
+    .results-summary { font-size: 0.85rem; color: #7986cb; margin-bottom: 18px; }
+    .results-summary strong { color: #c5cae9; }
+
+    .trip-toggle { display: flex; gap: 0; margin-bottom: 20px; width: fit-content; border-radius: 10px; overflow: hidden; border: 1px solid #3949ab; }
+    .trip-toggle button {
+      padding: 8px 20px; background: transparent; color: #9fa8da;
+      border: none; font-size: 0.85rem; font-weight: 600; cursor: pointer;
+      transition: background 0.15s, color 0.15s; letter-spacing: 0.3px;
+    }
+    .trip-toggle button.active { background: #3949ab; color: #fff; }
+    .trip-toggle button:focus-visible { outline: 2px solid #7986cb; outline-offset: -2px; }
+  </style>
+</head>
+<body>
+
+<header>
+  <span class="plane-icon" aria-hidden="true">&#9992;</span>
+  <h1>Flight Price Comparer</h1>
+  <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+    <label for="g-currency" style="font-size:0.78rem;color:#9fa8da;font-weight:600;letter-spacing:0.5px;text-transform:uppercase">Currency</label>
+    <select id="g-currency" style="padding:7px 10px;background:#0f1117;border:1px solid #3949ab;border-radius:8px;color:#e8eaf6;font-size:0.88rem;outline:none">
+      <option value="AUD" selected>AUD — Australian Dollar</option>
+      <option value="USD">USD — US Dollar</option>
+      <option value="EUR">EUR — Euro</option>
+      <option value="GBP">GBP — British Pound</option>
+      <option value="CAD">CAD — Canadian Dollar</option>
+      <option value="NZD">NZD — New Zealand Dollar</option>
+      <option value="JPY">JPY — Japanese Yen</option>
+      <option value="SGD">SGD — Singapore Dollar</option>
+      <option value="HKD">HKD — Hong Kong Dollar</option>
+      <option value="THB">THB — Thai Baht</option>
+      <option value="INR">INR — Indian Rupee</option>
+      <option value="AED">AED — UAE Dirham</option>
+      <option value="CHF">CHF — Swiss Franc</option>
+      <option value="CNY">CNY — Chinese Yuan</option>
+      <option value="MYR">MYR — Malaysian Ringgit</option>
+    </select>
+  </div>
+</header>
+
+<div class="container">
+
+  <div class="notice">
+    <strong>Live prices:</strong> Get a free Amadeus API key at
+    <a href="https://developers.amadeus.com" target="_blank" rel="noopener">developers.amadeus.com</a>
+    (2,000 calls/month free), then run:<br>
+    <code>export AMADEUS_CLIENT_ID=YOUR_ID AMADEUS_CLIENT_SECRET=YOUR_SECRET</code><br>
+    <strong>Without keys:</strong> the app generates verified deep links to Google Flights, Skyscanner, Kayak, Momondo, Expedia and Cheapflights — all open with your search pre-filled.
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab active" role="tab" aria-selected="true"  onclick="switchTab('everywhere')">Cheapest Anywhere</button>
+    <button class="tab"        role="tab" aria-selected="false" onclick="switchTab('specific')">Specific Route</button>
+  </div>
+
+  <!-- TAB: ANYWHERE -->
+  <div id="tab-everywhere" role="tabpanel">
+    <div class="card">
+      <h2>Find Cheapest Flights Worldwide</h2>
+      <div class="trip-toggle" role="group" aria-label="Trip type">
+        <button id="e-oneway"    onclick="setTripType('e','oneway')"    class="">One Way</button>
+        <button id="e-roundtrip" onclick="setTripType('e','roundtrip')" class="active">Round Trip</button>
+      </div>
+      <div class="form-grid">
+        <div>
+          <label for="e-origin">From (IATA Code)</label>
+          <input id="e-origin" type="text" placeholder="BNE, SYD, MEL" maxlength="3" autocomplete="off">
+        </div>
+        <div>
+          <label for="e-date">Departure Date</label>
+          <input id="e-date" type="date">
+        </div>
+        <div>
+          <label for="e-maxprice">Max Price</label>
+          <input id="e-maxprice" type="number" placeholder="Leave blank for all" min="1" max="100000">
+        </div>
+        <div id="e-duration-wrap">
+          <label for="e-duration">Trip Duration (days)</label>
+          <input id="e-duration" type="number" placeholder="e.g. 7" min="1" max="365">
+        </div>
+      </div>
+      <button class="btn" id="btn-everywhere" onclick="searchEverywhere()">Find Cheapest Destinations</button>
+    </div>
+    <div id="results-everywhere" aria-live="polite"></div>
+  </div>
+
+  <!-- TAB: SPECIFIC -->
+  <div id="tab-specific" role="tabpanel" hidden>
+    <div class="card">
+      <h2>Compare a Specific Route</h2>
+      <div class="trip-toggle" role="group" aria-label="Trip type">
+        <button id="s-oneway"    onclick="setTripType('s','oneway')"    class="">One Way</button>
+        <button id="s-roundtrip" onclick="setTripType('s','roundtrip')" class="active">Round Trip</button>
+      </div>
+      <div class="form-grid">
+        <div>
+          <label for="s-origin">From (IATA)</label>
+          <input id="s-origin" type="text" placeholder="BNE" maxlength="3" autocomplete="off">
+        </div>
+        <div>
+          <label for="s-dest">To (IATA)</label>
+          <input id="s-dest" type="text" placeholder="LHR" maxlength="3" autocomplete="off">
+        </div>
+        <div>
+          <label for="s-dep">Departure Date</label>
+          <input id="s-dep" type="date">
+        </div>
+        <div id="s-ret-wrap">
+          <label for="s-ret">Return Date</label>
+          <input id="s-ret" type="date">
+        </div>
+        <div>
+          <label for="s-adults">Adults</label>
+          <input id="s-adults" type="number" value="1" min="1" max="9">
+        </div>
+      </div>
+      <button class="btn" id="btn-specific" onclick="searchSpecific()">Compare & Get Booking Links</button>
+    </div>
+    <div id="results-specific" aria-live="polite"></div>
+  </div>
+
+</div>
+
+<script>
+// ── Helpers ──────────────────────────────────────────────────────────────────
+
+/** Safely escape a string for HTML text content (prevents XSS). */
+function esc(str) {
+  const d = document.createElement('div');
+  d.appendChild(document.createTextNode(String(str ?? '')));
+  return d.innerHTML;
+}
+
+/** Format ISO duration string PT14H30M → 14h 30m */
+function fmtDur(dur) {
+  return esc(dur.replace('PT', '').replace('H', 'h ').replace('M', 'm').trim());
+}
+
+const LINK_CSS = {
+  'Google Flights':    'bl-google',
+  'Google Explore':   'bl-explore',
+  'Skyscanner':       'bl-skyscanner',
+  'Skyscanner Anywhere': 'bl-explore',
+  'Kayak':            'bl-kayak',
+  'Kayak Explore':    'bl-explore',
+  'Momondo':          'bl-momondo',
+  'Momondo Explore':  'bl-explore',
+  'Expedia':          'bl-expedia',
+  'Cheapflights':     'bl-cheapflights',
+};
+
+function renderLinks(links) {
+  return Object.entries(links).map(([name, url]) => {
+    const css = LINK_CSS[name] || 'bl-google';
+    // URLs come from our own server (built from validated inputs) — safe to use directly
+    return `<a class="booking-link ${css}" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(name)}</a>`;
+  }).join('');
+}
+
+// ── Tab switching ─────────────────────────────────────────────────────────────
+
+function switchTab(t) {
+  const isEverywhere = t === 'everywhere';
+  document.getElementById('tab-everywhere').hidden = !isEverywhere;
+  document.getElementById('tab-specific').hidden = isEverywhere;
+  document.querySelectorAll('.tab').forEach((el, i) => {
+    const active = isEverywhere ? i === 0 : i === 1;
+    el.classList.toggle('active', active);
+    el.setAttribute('aria-selected', active);
+  });
+}
+
+// ── Default dates ─────────────────────────────────────────────────────────────
+
+(function setDefaultDates() {
+  const fmt = d => d.toISOString().split('T')[0];
+  const dep = new Date(); dep.setDate(dep.getDate() + 30);
+  const ret = new Date(dep); ret.setDate(ret.getDate() + 7);
+  document.getElementById('e-date').value = fmt(dep);
+  document.getElementById('s-dep').value  = fmt(dep);
+  document.getElementById('s-ret').value  = fmt(ret);
+})();
+
+// ── Anywhere search ───────────────────────────────────────────────────────────
+
+function getCurrency() {
+  return document.getElementById('g-currency').value;
+}
+
+// ── Trip type toggle ──────────────────────────────────────────────────────────
+
+const tripType = { e: 'roundtrip', s: 'roundtrip' };
+
+function setTripType(prefix, type) {
+  tripType[prefix] = type;
+  document.getElementById(`${prefix}-oneway`).classList.toggle('active', type === 'oneway');
+  document.getElementById(`${prefix}-roundtrip`).classList.toggle('active', type === 'roundtrip');
+
+  if (prefix === 's') {
+    document.getElementById('s-ret-wrap').style.display = type === 'roundtrip' ? '' : 'none';
+    if (type === 'oneway') document.getElementById('s-ret').value = '';
+  }
+  if (prefix === 'e') {
+    document.getElementById('e-duration-wrap').style.display = type === 'roundtrip' ? '' : 'none';
+    if (type === 'oneway') document.getElementById('e-duration').value = '';
+  }
+}
+
+async function searchEverywhere() {
+  const origin         = document.getElementById('e-origin').value.trim().toUpperCase();
+  const departure_date = document.getElementById('e-date').value;
+  const max_price      = document.getElementById('e-maxprice').value || null;
+  const duration       = tripType.e === 'roundtrip' ? (document.getElementById('e-duration').value || null) : null;
+  const currency       = getCurrency();
+
+  if (!origin || !departure_date) {
+    alert('Please enter an origin airport code and departure date.');
+    return;
+  }
+
+  const el  = document.getElementById('results-everywhere');
+  const btn = document.getElementById('btn-everywhere');
+  el.innerHTML = '<div class="spinner">Searching worldwide destinations...</div>';
+  btn.disabled = true;
+
+  let data;
+  try {
+    const res = await fetch('/api/cheapest-destinations', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ origin, departure_date, max_price, duration, currency }),
+    });
+    data = await res.json();
+  } catch {
+    el.innerHTML = '<div class="error-box">Network error — is the server running?</div>';
+    btn.disabled = false;
+    return;
+  }
+  btn.disabled = false;
+
+  // Validation error
+  if (data.error === 'validation') {
+    el.innerHTML = `<div class="error-box">${esc(data.message)}</div>`;
+    return;
+  }
+
+  // No API key — show "Explore" links that work without an API key
+  if (data.error === 'no_api_key') {
+    el.innerHTML = `
+      <div class="card">
+        <h2>Explore Cheapest Flights from ${esc(data.origin)}</h2>
+        <div class="info-box">
+          No Amadeus API key configured. Use these <strong>Explore</strong> links — each platform
+          shows the cheapest destinations from your origin worldwide.
+        </div>
+        <div class="booking-links">${renderLinks(data.anywhere_links)}</div>
+      </div>`;
+    return;
+  }
+
+  if (data.error) {
+    el.innerHTML = `<div class="error-box">${esc(data.message || 'Unexpected error.')}</div>`;
+    return;
+  }
+
+  const results = data.results || [];
+  if (!results.length) {
+    el.innerHTML = '<div class="error-box">No results found. Try different dates or remove the price filter.</div>';
+    return;
+  }
+
+  // Build result grid
+  let html = `<p class="results-summary">Found <strong>${esc(results.length)}</strong> destinations from <strong>${esc(data.origin)}</strong>, sorted by price.</p>`;
+  html += '<div class="result-grid">';
+
+  results.forEach((r, i) => {
+    const badge = i === 0 ? '<span class="badge-cheapest">CHEAPEST</span><br>' : '';
+    const dates = [r.departure_date, r.return_date].filter(Boolean).map(esc).join(' → ');
+    html += `
+      <div class="dest-card">
+        ${badge}
+        <div class="dest-code">${esc(r.destination)}</div>
+        <div class="dest-price">${esc(parseFloat(r.price).toFixed(0))} <span style="font-size:0.9rem;color:#9fa8da;font-weight:400">${esc(r.currency)}</span></div>
+        <div class="dest-dates">${dates}</div>
+        <div class="booking-links">${renderLinks(r.booking_links)}</div>
+      </div>`;
+  });
+
+  html += '</div>';
+  el.innerHTML = html;
+}
+
+// ── Specific route search ─────────────────────────────────────────────────────
+
+async function searchSpecific() {
+  const origin         = document.getElementById('s-origin').value.trim().toUpperCase();
+  const destination    = document.getElementById('s-dest').value.trim().toUpperCase();
+  const departure_date = document.getElementById('s-dep').value;
+  const return_date    = tripType.s === 'roundtrip' ? (document.getElementById('s-ret').value || null) : null;
+  const adults         = document.getElementById('s-adults').value || 1;
+  const currency       = getCurrency();
+
+  if (!origin || !destination || !departure_date) {
+    alert('Please fill in origin, destination, and departure date.');
+    return;
+  }
+
+  const el  = document.getElementById('results-specific');
+  const btn = document.getElementById('btn-specific');
+  el.innerHTML = '<div class="spinner">Searching flights...</div>';
+  btn.disabled = true;
+
+  let data;
+  try {
+    const res = await fetch('/api/search-flights', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ origin, destination, departure_date, return_date, adults, currency }),
+    });
+    data = await res.json();
+  } catch {
+    el.innerHTML = '<div class="error-box">Network error — is the server running?</div>';
+    btn.disabled = false;
+    return;
+  }
+  btn.disabled = false;
+
+  if (data.error === 'validation') {
+    el.innerHTML = `<div class="error-box">${esc(data.message)}</div>`;
+    return;
+  }
+
+  let html = '';
+
+  // No live results — show booking links
+  if (data.no_api || !data.results || !data.results.length) {
+    html = `
+      <div class="card">
+        <h2>Booking Links — ${esc(origin)} → ${esc(destination)}</h2>
+        <div class="info-box">${esc(data.message || 'Click a platform to search live prices.')}</div>
+        <div class="booking-links">${renderLinks(data.booking_links)}</div>
+      </div>`;
+    el.innerHTML = html;
+    return;
+  }
+
+  // Live results from Amadeus
+  html += `<p class="results-summary">Found <strong>${esc(data.results.length)}</strong> options for <strong>${esc(origin)} → ${esc(destination)}</strong>, cheapest first.</p>`;
+
+  data.results.forEach((r, i) => {
+    const cheapBadge = i === 0
+      ? '<span class="badge-cheapest" style="margin-left:10px">CHEAPEST</span>'
+      : '';
+    html += `<div class="flight-card">
+      <div class="price-row">
+        <span class="price-big">${esc(parseFloat(r.price).toFixed(0))} ${esc(r.currency)}</span>
+        <span class="price-label">${esc(r.currency)} total${cheapBadge}</span>
+      </div>`;
+
+    r.itineraries.forEach((itin, idx) => {
+      const label = r.itineraries.length > 1 ? (idx === 0 ? 'OUTBOUND' : 'RETURN') : 'FLIGHT';
+      const dur = fmtDur(itin.duration);
+      html += `<div class="itin-label">${esc(label)} &nbsp; ${dur}</div>`;
+      itin.segments.forEach(seg => {
+        const stopsCss = seg.stops === 0 ? 'stops-0' : seg.stops === 1 ? 'stops-1' : 'stops-n';
+        const stopsLabel = seg.stops === 0 ? 'Direct' : `${seg.stops} stop${seg.stops > 1 ? 's' : ''}`;
+        html += `<div class="segment">
+          <div class="route">${esc(seg.from)} → ${esc(seg.to)} <span class="stops-badge ${stopsCss}">${esc(stopsLabel)}</span></div>
+          <div class="detail">${esc(seg.carrier)} &nbsp;|&nbsp; ${esc(seg.flight)} &nbsp;|&nbsp; ${esc(seg.dep_time)} → ${esc(seg.arr_time)}</div>
+        </div>`;
+      });
+    });
+
+    html += `<div class="booking-links" style="margin-top:14px">${renderLinks(r.booking_links)}</div>
+    </div>`;
+  });
+
+  el.innerHTML = html;
+}
+</script>
+</body>
+</html>
